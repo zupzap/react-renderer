@@ -92,7 +92,10 @@ export class FileManager {
           devDependencies: {
             '@types/react': '^18.2.0',
             '@types/react-dom': '^18.2.0',
-            typescript: '^5.2.2'
+            typescript: '^5.2.2',
+            tailwindcss: '^3.3.6',
+            autoprefixer: '^10.4.16',
+            postcss: '^8.4.32'
           }
         }, null, 2)
       },
@@ -102,6 +105,7 @@ export class FileManager {
         content: `import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import './index.css';
 
 const container = document.getElementById('root');
 const root = createRoot(container!);
@@ -116,20 +120,43 @@ const App: React.FC = () => {
   const [count, setCount] = useState(0);
 
   return (
-    <div style={{ padding: '20px', fontFamily: 'Arial, sans-serif' }}>
-      <h1>Hello React Sandbox!</h1>
-      <p>You clicked {count} times</p>
-      <button onClick={() => setCount(count + 1)}>
-        Click me
-      </button>
-      <div style={{ marginTop: '20px' }}>
-        <p>Edit this code in the editor to see changes!</p>
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-8">
+      <div className="max-w-md mx-auto bg-white rounded-xl shadow-lg p-8">
+        <h1 className="text-3xl font-bold text-gray-800 mb-6 text-center">
+          Hello React Sandbox!
+        </h1>
+        <div className="text-center mb-6">
+          <p className="text-lg text-gray-600 mb-4">
+            You clicked <span className="font-semibold text-indigo-600">{count}</span> times
+          </p>
+          <button 
+            onClick={() => setCount(count + 1)}
+            className="bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-6 rounded-lg transition-colors duration-200"
+          >
+            Click me
+          </button>
+        </div>
+        <div className="border-t pt-6">
+          <p className="text-sm text-gray-500 text-center">
+            Edit this code in the editor to see changes!
+          </p>
+          <p className="text-xs text-gray-400 text-center mt-2">
+            ✨ Tailwind CSS is ready to use
+          </p>
+        </div>
       </div>
     </div>
   );
 };
 
 export default App;`
+      },
+      {
+        name: 'index.css',
+        path: 'src/index.css',
+        content: `@tailwind base;
+@tailwind components;
+@tailwind utilities;`
       },
       {
         name: 'index.html',
@@ -145,6 +172,17 @@ export default App;`
     <div id="root"></div>
 </body>
 </html>`
+      },
+
+      {
+        name: 'postcss.config.js',
+        path: 'postcss.config.js',
+        content: `module.exports = {
+  plugins: {
+    tailwindcss: {},
+    autoprefixer: {},
+  },
+}`
       }
     ];
   }
