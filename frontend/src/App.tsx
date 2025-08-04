@@ -1,137 +1,133 @@
 import React, { useState, useEffect } from 'react';
-import { CodeEditor } from './components/CodeEditor';
-import { FileTree } from './components/FileTree';
-import { Preview } from './components/Preview';
-import { Toolbar } from './components/Toolbar';
-import { SandboxService } from './services/SandboxService';
-import { SandboxFile } from './types';
+import LandingPrompt from './components/LandingPrompt';
+import WorkspaceView from './components/WorkspaceView';
+import { SandboxFile, ChatMessage, SocketService, GenerationStatus } from './services/SocketService';
 
 const App: React.FC = () => {
   const [sandboxId, setSandboxId] = useState<string | null>(null);
   const [files, setFiles] = useState<SandboxFile[]>([]);
-  const [activeFile, setActiveFile] = useState<SandboxFile | null>(null);
-  const [isBuilding, setIsBuilding] = useState(false);
-  const [buildStatus, setBuildStatus] = useState<string>('Ready');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [showLanding, setShowLanding] = useState(true);
+  const [isGenerating, setIsGenerating] = useState(false);
 
-  const sandboxService = new SandboxService();
+  const [isChatLoading, setIsChatLoading] = useState(false);
+  const [socketService] = useState(() => new SocketService());
 
-  useEffect(() => {
-    createNewSandbox();
-  }, []);
+  const handlePromptSubmit = async (prompt: string) => {
+    setIsGenerating(true);
 
-  const createNewSandbox = async () => {
     try {
-      const newSandboxId = await sandboxService.createSandbox();
-      setSandboxId(newSandboxId);
-      await loadSandboxFiles(newSandboxId);
-    } catch (error) {
-      console.error('Failed to create sandbox:', error);
-      setBuildStatus('Error creating sandbox');
-    }
-  };
+      const result = await socketService.generateApp(
+        prompt,
+        (status: GenerationStatus) => {
+          console.log('Generation status:', status.message);
+        },
+        (message: ChatMessage) => {
+          if (message) {
+            // Chat messages are handled by the ChatInterface component
+            console.log('Received chat message:', message);
+          }
+        }
+      );
 
-  const loadSandboxFiles = async (id: string) => {
-    try {
-      const sandboxFiles = await sandboxService.getSandboxFiles(id);
-      setFiles(sandboxFiles);
-      
-      // Set App.tsx as the default active file
-      const appFile = sandboxFiles.find(f => f.name === 'App.tsx');
-      if (appFile) {
-        setActiveFile(appFile);
+      if (result.success && result.sandboxId && result.previewUrl && result.files) {
+        setSandboxId(result.sandboxId);
+        setPreviewUrl(result.previewUrl);
+        setFiles(result.files);
+        setShowLanding(false);
+
+        // Result message is handled by the ChatInterface component
+      } else {
+        console.error('Generation failed:', result.error);
       }
     } catch (error) {
-      console.error('Failed to load files:', error);
-      setBuildStatus('Error loading files');
+      console.error('Error generating app:', error);
+    } finally {
+      setIsGenerating(false);
     }
   };
 
-  const handleFileSelect = (file: SandboxFile) => {
-    setActiveFile(file);
-  };
-
-  const handleFileChange = (content: string) => {
-    if (!activeFile) return;
-
-    const updatedFile = { ...activeFile, content };
-    setActiveFile(updatedFile);
-
-    const updatedFiles = files.map(f => 
-      f.path === activeFile.path ? updatedFile : f
-    );
-    setFiles(updatedFiles);
-  };
-
-  const handleBuild = async () => {
+  const handleChatMessage = async (message: string) => {
     if (!sandboxId) return;
 
-    setIsBuilding(true);
-    setBuildStatus('Building...');
+    setIsChatLoading(true);
 
     try {
-      // Save current files
-      await sandboxService.updateSandboxFiles(sandboxId, files);
-      
-      // Build the sandbox
-      const buildResult = await sandboxService.buildSandbox(sandboxId);
-      
-      if (buildResult.success) {
-        setBuildStatus('Build successful');
-        setPreviewUrl(`http://localhost:3001/api/sandbox/${sandboxId}/preview`);
+      const result = await socketService.sendChatMessage(
+        message,
+        (status: GenerationStatus) => {
+          console.log('Chat status:', status.message);
+        },
+        (message: ChatMessage) => {
+          if (message) {
+            // Result message is handled by the ChatInterface component
+            console.log('Received chat message:', message);
+          }
+        }
+      );
+
+      if (result.success && result.files) {
+        setFiles(result.files);
+
+        // Result message is handled by the ChatInterface component
       } else {
-        setBuildStatus(`Build failed: ${buildResult.error}`);
-        setPreviewUrl(null);
+        console.error('Chat message failed:', result.error);
       }
     } catch (error) {
-      console.error('Build error:', error);
-      setBuildStatus('Build failed');
-      setPreviewUrl(null);
+      console.error('Error processing chat message:', error);
     } finally {
-      setIsBuilding(false);
+      setIsChatLoading(false);
     }
   };
+
+  const handleNewApp = async () => {
+    try {
+      await socketService.requestNewApp();
+      setShowLanding(true);
+      setFiles([]);
+      setSandboxId(null);
+      setPreviewUrl(null);
+
+    } catch (error) {
+      console.error('Error creating new app:', error);
+    }
+  };
+
+  useEffect(() => {
+    // Connect to WebSocket on component mount
+    const connectSocket = async () => {
+      try {
+        await socketService.connect();
+        console.log('WebSocket connected successfully');
+      } catch (error) {
+        console.error('Failed to connect to WebSocket:', error);
+      }
+    };
+
+    connectSocket();
+
+    // Cleanup on unmount
+    return () => {
+      socketService.disconnect();
+    };
+  }, [socketService]);
 
   return (
     <div className="app">
-      <div className="sidebar">
-        <div className="sidebar-header">
-          <h3>Files</h3>
-          <button className="new-sandbox-btn" onClick={createNewSandbox}>
-            New
-          </button>
-        </div>
-        <FileTree 
-          files={files} 
-          activeFile={activeFile} 
-          onFileSelect={handleFileSelect} 
+      {showLanding ? (
+        <LandingPrompt 
+          onSubmit={handlePromptSubmit} 
+          isLoading={isGenerating}
         />
-      </div>
-      
-      <div className="main-content">
-        <Toolbar 
-          onBuild={handleBuild}
-          isBuilding={isBuilding}
-          buildStatus={buildStatus}
+      ) : (
+        <WorkspaceView
+          files={files}
+          previewUrl={previewUrl}
+          onChatMessage={handleChatMessage}
+          onNewApp={handleNewApp}
+          isLoading={isChatLoading}
         />
-        
-        <div className="editor-container">
-          <div className="editor">
-            {activeFile ? (
-              <CodeEditor
-                file={activeFile}
-                onChange={handleFileChange}
-              />
-            ) : (
-              <div className="loading">Select a file to edit</div>
-            )}
-          </div>
-          
-          <div className="preview">
-            <Preview url={previewUrl} />
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 };
