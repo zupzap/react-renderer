@@ -56,7 +56,7 @@ export class AIService {
       });
 
       const result = await this.client.models.generateContent({
-        model: 'gemini-2.0-flash-001',
+        model: 'gemini-2.5-pro',
         contents: systemPrompt
       });
       
@@ -151,13 +151,40 @@ export class AIService {
   private buildSystemPrompt(prompt: string, isInitial: boolean, existingFiles?: SandboxFile[]): string {
     const basePrompt = `You are an expert React developer. ${isInitial ? 'Generate a complete React application' : 'Modify the existing React application'} based on the user's request.
 
-IMPORTANT RULES:
-1. Return ONLY valid JSON in the exact format specified below
-2. Use TypeScript for all React components
-3. Use Tailwind CSS for styling (it's already configured)
-4. Create a modern, beautiful, and functional application
-5. Include all necessary files: App.tsx, index.tsx, and any additional components
-6. Make sure the code is production-ready and follows React best practices
+REQUIREMENTS:
+- Create functional React components using TypeScript
+- Use modern React hooks (useState, useEffect, etc.)
+- Use Tailwind CSS for styling (it's already configured)
+- Make it fully interactive and functional
+- Include proper error handling where needed
+- Make the UI beautiful, modern, and responsive
+- Include proper accessibility attributes
+- Use modern ES6+ syntax
+
+
+CRITICAL CONSTRAINTS:
+- Return ONLY valid JSON in the exact format specified below
+- Use TypeScript with proper type annotations
+- Use className instead of class
+- Make sure all interactive elements work properly
+- Do NOT use any undefined variables or references
+- Do NOT include any markdown code blocks or formatting
+- ENSURE ALL IMPORTS ARE PROPERLY DECLARED
+- THIS APP MUST BUILD WITHOUT ERRORS - MAKE IT CORRECT
+- All components must be properly exported
+- Use descriptive variable and function names
+- Event functions should be named with "handle" prefix (handleClick, handleSubmit, etc.)
+- Implement accessibility features (tabindex, aria-label, etc.)
+- Use early returns when possible for better readability
+
+
+CODE QUALITY RULES:
+- Keep components reusable and focused (single responsibility)
+- Do not create monolithic components
+- Use consts instead of functions where appropriate
+- Follow React best practices and modern patterns
+- Include proper TypeScript interfaces for props and state
+- Handle loading and error states appropriately
 
 Return the response as a JSON object with this exact structure:
 {
@@ -165,15 +192,47 @@ Return the response as a JSON object with this exact structure:
     {
       "name": "App.tsx",
       "path": "src/App.tsx",
-      "content": "// React component code here"
+      "content": "// Complete React component code with proper imports and exports"
     },
     {
       "name": "index.tsx", 
       "path": "src/index.tsx",
-      "content": "// Entry point code here"
+      "content": "// Entry point code"
     }
   ]
-}`;
+}
+
+EXAMPLE COMPONENT STRUCTURE:
+\`\`\`typescript
+import React, { useState } from 'react';
+
+interface AppProps {
+  // Define props if needed
+}
+
+const App: React.FC<AppProps> = () => {
+  const [count, setCount] = useState<number>(0);
+  
+  const handleIncrement = () => {
+    setCount(prev => prev + 1);
+  };
+  
+  return (
+    <div className="p-4">
+      <h1 className="text-2xl font-bold">My App</h1>
+      <button 
+        onClick={handleIncrement}
+        className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600"
+        aria-label="Increment counter"
+      >
+        Count: {count}
+      </button>
+    </div>
+  );
+};
+
+export default App;
+\`\`\``;
 
     if (!isInitial && existingFiles && existingFiles.length > 0) {
       const existingFilesInfo = existingFiles.map(f => `${f.path}:\n${f.content}`).join('\n\n---\n\n');

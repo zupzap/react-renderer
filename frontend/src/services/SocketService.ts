@@ -148,7 +148,7 @@ export class SocketService {
         this.socket.off('generation:failed', handleFailed);
         
         reject(new Error('Generation timeout'));
-      }, 120000); // 2 minutes timeout
+      }, 300000); // 5 minutes timeout
     });
   }
 
@@ -213,7 +213,7 @@ export class SocketService {
         this.socket.off('generation:failed', handleFailed);
         
         reject(new Error('Chat message timeout'));
-      }, 120000); // 2 minutes timeout
+      }, 300000); // 5 minutes timeout
     });
   }
 
